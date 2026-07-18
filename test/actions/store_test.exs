@@ -182,11 +182,13 @@ defmodule WaffleTest.Actions.Store do
   test "sets remote filename from content-disposition header when available" do
     with_mocks([
       {
-        :hackney_headers,
+        :hackney,
         [:passthrough],
-        get_value: fn "content-disposition", _headers ->
-          "attachment; filename=\"image three.png\""
-        end
+        request: fn :get, _url, _headers, _body, _options ->
+          {:ok, 200, [{"Content-Disposition", "attachment; filename=\"image three.png\""}],
+           make_ref()}
+        end,
+        body: fn _client_ref, _max_body_length -> {:ok, "fake image data"} end
       },
       {
         Waffle.Storage.S3,
@@ -219,7 +221,13 @@ defmodule WaffleTest.Actions.Store do
       DummyDefinitionWithHeaders.store("https://www.google.com/favicon.ico")
 
       assert_called(
-        :hackney.get("https://www.google.com/favicon.ico", [{"User-Agent", "MyApp"}], "", :_)
+        :hackney.request(
+          :get,
+          "https://www.google.com/favicon.ico",
+          [{"User-Agent", "MyApp"}],
+          "",
+          :_
+        )
       )
     end
   end
